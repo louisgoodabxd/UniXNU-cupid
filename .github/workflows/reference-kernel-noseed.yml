@@ -134,10 +134,10 @@ jobs:
           import json, sys
           status = json.load(open(sys.argv[1]))
           text = json.dumps(status)
-          for needle in ("ios-27.0.1-24A446", "arm64e", "sm8450", "cupid_ios27"):
+          for needle in ("ios-27.0.1-24A446", "arm64e", "sm8450", "unicorn_ios27"):
               if needle not in text:
                   sys.exit(f"::error::resolved status is missing {needle}")
-          print("status resolves the iOS 27 arm64e profile, the sm8450 source and the cupid defconfig")
+          print("status resolves the iOS 27 arm64e profile, the sm8450 source and the unicorn defconfig")
           PY
 
       - name: Install the XnuPrelink reviewed symbols
