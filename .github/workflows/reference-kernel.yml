@@ -254,3 +254,14 @@ jobs:
             UniXNU/out/cupid/*/*/kernel/*.json
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Upload temporary reference kernel
+        if: steps.kernel.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cupid-ios27-reference-kernel
+          path: |
+            UniXNU/out/cupid/*/*/kernel/kernel.macho
+            UniXNU/out/cupid/*/*/kernel/*.json
+          if-no-files-found: error
+          retention-days: 1
