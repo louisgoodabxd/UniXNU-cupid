@@ -1,0 +1,11 @@
+# Experimental compile target; storage, display, GPU and boot-progress have no
+# validated iOS 27 unicorn implementation. This is not a boot configuration.
+CONFIG_XNU_BUILD_ARCHIVES=y
+CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
+CONFIG_XNU_ARMVIRT_PLATFORM=n
+CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
+# CONFIG_XNU_NATIVE_UFS is not set
+# CONFIG_XNU_SOURCE_STORAGE is not set
+# CONFIG_XNU_NATIVE_ADRENO is not set
+# CONFIG_XNU_NATIVE_LEGACY_DISPLAY is not set
+# CONFIG_XNU_BOOT_PROGRESS is not set
