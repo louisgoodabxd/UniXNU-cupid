@@ -131,7 +131,7 @@ procedure = [
 ]
 findings = [
     "The DTSI comment states that its flat MPIDR model is what an SM8475 board already running this kernel publishes; that is another board's claim and does not verify this phone's MPIDR numbering, cluster types or PSCI behaviour.",
-    "Every CPU node is currently marked unixnu,cluster-type = \"P\"; for SM8475 the three efficiency cores must be classified from evidence, not copied.",
+    "Every CPU node is currently marked unixnu,cluster-type = \"P\"; SM8475 has three efficiency cores plus five performance cores, so at least three nodes are wrong until the classification is measured rather than copied."
 ]
 completion = [
     "CPU numbering, cluster classification and PSCI start of each core are observed on the phone, and the ADT carries the matching cluster-type values.",
@@ -161,7 +161,7 @@ inputs = [
     "Static reserved-memory on the phone includes ramoops at 0xa7000000+0x400000 and the boot splash at 0xb8000000+0x2b00000.",
 ]
 configuration = [
-    "dts/unicorn.dts currently declares no memory node and no reserved-memory node, so an ADT generated from it describes no usable DRAM.",
+    "dts/unicorn.dts now declares one memory node (0x80000000+0x6a000000, the phone's first DRAM fragment) and reserved-memory children for the boot splash (0xb8000000+0x2b00000) and ramoops (0xa7000000+0x400000). The file compiles with dtc 1.6.1 against dts/sm8475.dtsi; that is a syntax check, not a boot validation.",
     "A working UniXNU board DTS (for example dts/sheng.dts in UniXNU-sheng) supplies exactly one enabled memory node plus its reserved splash region; unicorn needs the same, with values taken from the phone.",
 ]
 procedure = [
@@ -172,12 +172,13 @@ findings = [
     "Android /proc/iomem shows a dynamic reservation at 0xd5c00000..0xdfffffff that overlaps the stock UEFI DXE heap window 0xc7000000..0xdeffffff; whether the reservation exists at ABL/UEFI time is unknown, so a static map derived from Android's view may be wrong.",
     "Absence of an overlap between the 38 static FDT reservations and the K60 firmware map regions is not a proof of memory safety.",
     "The kernel build does not read the board DTS, so today's kernel artifact says nothing about the memory description.",
+    "The high DRAM windows the phone publishes (0x800000000, 0x840000000, 0x900000000, 0x837b00000) are deliberately not described: UniXNU takes one contiguous range and the upper windows have not been shown to be free for a non-Android OS.",
 ]
 completion = [
     "A DTS memory description that matches the phone's FDT ranges, plus a boot-time memory handoff reviewed against the Gunyah and firmware reservations.",
 ]
 limits = [
-    "No usable memory description exists in this repository yet, and the phone's boot-time free-memory ownership has not been measured.",
+    "The described window is copied from Android's FDT view; the boot-time free-memory ownership, the Gunyah carve-outs and the 0xd5c00000..0xdfffffff reservation are still unmeasured.",
 ]
 next_action = [
     "Derive the memory and reserved-memory nodes from the recorded live FDT and validate the compiled DTB ranges; measure the actual free region at DarwinBoot handoff afterwards.",

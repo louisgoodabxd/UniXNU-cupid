@@ -5,4 +5,34 @@
 / {
     model = "Xiaomi 12S Pro";
     compatible = "xiaomi,unicorn", "qcom,sm8475";
+
+    // Low DRAM window as the phone's live FDT publishes it (ddr_size 0x0c =
+    // 12 GiB split over six fragments; 2026-12-03 read-only capture). UniXNU
+    // takes one contiguous range, so this is the first fragment only. The
+    // 0x900000000/0x840000000 high windows are not described here and remain
+    // unused by the kernel. Whether this window is free for DarwinBoot under
+    // Gunyah has not been measured.
+    memory@80000000 {
+        device_type = "memory";
+        reg = <0x00 0x80000000 0x00 0x6a000000>;
+    };
+
+    // Carved out of the window above, from the same capture.
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        splash_region: framebuffer@b8000000 {
+            label = "cont_splash_region";
+            reg = <0x00 0xb8000000 0x00 0x2b00000>;
+            no-map;
+        };
+
+        ramoops@a7000000 {
+            label = "ramoops";
+            reg = <0x00 0xa7000000 0x00 0x400000>;
+            no-map;
+        };
+    };
 };
