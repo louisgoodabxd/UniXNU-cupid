@@ -1,14 +1,14 @@
 schema_version = 1
 
 [device]
-name = "cupid"
-soc = "SM8450"
+name = "unicorn"
+soc = "SM8475"
 os_profile = "ios-27.0.1-24A446"
-summary = "Xiaomi 12 (cupid, SM8450) running iOS 27.0.1 (24A446, arm64e) under an iPhone17,2 / D94AP identity. The kernel reaches BSD init; the active milestone is SM8450 UFS storage and the root volume."
+summary = "Xiaomi 12S Pro (unicorn, SM8475, 12 GiB) as an experimental iOS 27.0.1 (24A446, arm64e) kernel-only target under an iPhone17,2 / D94AP identity. The repository builds a prelinked XNU 12377.121.6 kernel for the 24A446 kernelcache; no storage, display, input, GPU or firmware support exists for this board yet, and nothing in this record has been run on the phone."
 
 [[area]]
 id = "configuration"
-status = "implemented"
+status = "host-verified"
 components = []
 paths = [
     "board.toml",
@@ -17,407 +17,281 @@ paths = [
     "profiles/**",
     ".github/**",
     ".gitignore",
+    "unixnu.lock",
+    "local.toml.example",
     "scripts/install-os-profile.sh",
-    "scripts/build-cupid-dtb.sh",
     "notes/**",
 ]
 inputs = [
-    "SM8450 SoC source pin; iPhone-flavoured iOS 27.0.1 build 24A446 profile; cupid defconfig and device tree.",
-    "UniXNU main does not ship an iPhone OS profile: this repository carries profiles/os/ios-27.0.1-24A446 and installs it into the checkout.",
+    "Public SM8475 SoC source: UniXNU-sm8475-common 85c4ea4e94d1682c85ec26b4c0aba1c7abf81378.",
+    "iPhone-flavoured iOS 27.0.1 build 24A446 profile, shipped in profiles/os/ios-27.0.1-24A446 and installed into the UniXNU checkout by scripts/install-os-profile.sh; UniXNU main does not carry an iPhone OS profile.",
+    "arm64e arch profile with 4 KiB pages, public XNU 12377.121.6 (ac9718fb1af618d5ce8678d0dc6e8a58f252216f) and the original iPhone17,2 24A446 kernelcache (sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95).",
 ]
 configuration = [
-    "board.os_profile = ios-27.0.1-24A446; board.soc = SM8450; board.soc_source = sm8450; schema_version = 2.",
-    "profiles/os/ios-27.0.1-24A446 is the iPhone17,2 (D94AP) 24A446 profile with the upstream XnuPrelink 24A446 fixture retargeted to the iPhone collection. It is the only OS profile in this repository.",
-    "NOT the shipped ipados-27.0.1-24A446 profile: different IPSW, original kexts and ADT identity.",
+    "board.toml: schema_version 2, board.name unicorn, board.soc SM8475, board.soc_source sm8475, board.kit sheng, board.os_profile ios-27.0.1-24A446.",
+    "configs/unicorn_ios27_defconfig is kernel-only: CONFIG_XNU_BUILD_ARCHIVES and CONFIG_XNU_KERNEL_CHAINED_FIXUPS on; CONFIG_XNU_NATIVE_UFS, CONFIG_XNU_SOURCE_STORAGE, CONFIG_XNU_NATIVE_ADRENO, CONFIG_XNU_NATIVE_LEGACY_DISPLAY and CONFIG_XNU_BOOT_PROGRESS not set.",
+    "Config fragments: arch:configs/common.config, soc:configs/sm8475.config (ARMCPU, ARM_DT_PLATFORM, NATIVE_ARCH_TIMER, NATIVE_PAN; NATIVE_AES off), os:configs/ios.config.",
+    "Patch series order: arch:patches/xnu/series, soc:patches/xnu-12377/series, os:patches/xnu/series, device:patches/xnu/series, device:patches/xnu-12377/series.",
 ]
 procedure = [
     "Read https://unixnu.com/porting/device-repository and https://unixnu.com/porting/records.",
-    "Run scripts/install-os-profile.sh ../UniXNU to install the iPhone 27 profile into the UniXNU checkout.",
-    "Run ./unixnu defconfig cupid_ios27_defconfig -D ../UniXNU-cupid, ./unixnu fetch -D ../UniXNU-cupid, ./unixnu status --json -D ../UniXNU-cupid.",
-    "Run .github/workflows/userdata.yml on a macOS runner to build the iOS 27 userdata image; download the chunks and flash it with fastboot flash userdata.",
+    "scripts/install-os-profile.sh ../UniXNU installs profiles/os/ios-27.0.1-24A446 into the UniXNU checkout.",
+    "./unixnu defconfig unicorn_ios27_defconfig -D ../unicorn-ios27-port, then ./unixnu fetch -D ../unicorn-ios27-port and ./unixnu status --json -D ../unicorn-ios27-port.",
+    "On macOS/Xcode (or the macOS runner) run ./unixnu build kernel -D ../unicorn-ios27-port from UniXNU; the Linux host path needs scripts/linux/setup-toolchain.py, which in turn needs a patched clang (see limits).",
 ]
 findings = [
-    "feeds.toml pins refer/IOStorageFamily at 7edb88fb: build-sheng-source-storage.py hardcodes that public-headers revision and prepare-storage-headers.py refuses any other checkout, while UniXNU main moved the base feed to e45fbe3. The source is only used for the storage ABI headers, not a binary.",
-        "board.kit is sheng, not cupid: build-sheng-source-storage.py looks for the device package at kits/sheng when it runs from the assembled tree (its --device default is the tree). The kit is only the package folder; board.name and all output paths stay cupid.",
-"The upstream 24A446 fixture's data entries: the 13 vnodeop_desc descriptors are retargeted to the iPhone 27 collection by their unique vnop_* name strings and vdesc_name slots; the 8 metaclass slots and _gIODTPHandleKey, _audio_active, _tk_rawcc, _tk_nin and _gPESerialBaud remain to be retargeted by the reference data map/source consumers. notes/IOS27-SHENG.md records the fixture/recipe, the generic sheng 24A446 bring-up hunks and the relevant 4 KiB/arm64e/prelink/security/bring-up docs. ",
-    "An iPhone profile is required for a phone: iPadOS presents iPad product identity, idiom and display assumptions that SpringBoard and UIKit read from /product.",
-    "Arrays replace inherited arrays: board.toml repeats every selected component, configuration fragment and patch series entry.",
-    "The macOS workflow repairs two stale UniXNU submodule gitlinks before fetch: ArmCpu 2e11cda/16040839 to the existing 93a5030, and AppleKeyStoreState 6ff4f11 (gone from the remote) to main 58e5461. The latter blocked build 42779052201 in the resolve step. The macOS workflow builds the EDK II package (UniXNU.efi) after the kernel, so a push that changes board.toml, profiles, configs or the workflow itself exercises image assembly without the phone.",
-    "scripts/build-cupid-dtb.sh builds the firmware DTB from the LineageOS waipio-v2 + cupid overlay (cpp + dtc + fdtoverlay), sha256 6246e11cc2867946183b7e453797d5ec0fb3c49c6297115f2605a7bf8c0e0b50. It is not byte-identical to the stock vendor_boot base+dtbo merge (956745 bytes, sha256 ea574733...): the stock base is a larger vendor tree. The device reports dtb_idx 10 (Waipio v2) and revision 2.2. The live ABL FDT was pulled from the phone (sha256 3d669081f48c6a810f0d95f7c5fa37d62dcb1c40a9d6fe4eb8b79bc24bebf7f0, 773371 bytes, model 'Cupid based on Qualcomm Technologies, Inc SM8450') and scripts/build-cupid-dtb.sh accepts it with UNIXNU_CUPID_LIVE_FDT; the compiled tree now patches the cupid root identity and measures 451042 bytes (sha256 7604f605...).",
-    "macOS cpp mis-parses -x assembler-with-cpp (cc: no input files); the DTB script now defaults to clang -E and the workflow builds cupid.dtb before the kernel so a tree failure is not hidden behind a 19-minute kernel step.",
-    "notes/FASTBOOT.md records the one-boot procedure: fastboot boot loads the image into RAM, nothing is flashed, and the unlocked state must be confirmed before the Gunyah PAC test.",
-    "The workflow applies patches/unixnu/*.patch to the UniXNU checkout before building; patches/unixnu/0001-patch-xnu-entry-probe-skip-nm-headers.patch makes the entry-probe parser skip non-hex nm header lines.",
-    "The payload step passes --uefi ../uefi-cupid: panic_screen=true needs Mu-Silicium FrameBufferSerialPortLib/Font.h; without it patch-xnu-entry-probe.py aborts before writing the volume.",
-    "notes/first-boot-2026-11-07.md is the first device boot result: fastboot accepted the image but the screen stayed black, traced to the FD base 0xA7100000 versus the stock UEFI ELF window at 0xA7000000 size 0x2A2000.",
-    "notes/first-uefi-boot-2026-11-07.md records the first successful UEFI boot: header v4 reaches BootShim and the UniXNU menu on cupid; the payload volume is not published (no SimpleFileSystem), so the menu falls back to BDS.",
-    "The workflow applies patches/darwinboot/0001 inside the DarwinBoot submodule after the kernel step has fetched it, so the firmware build sees the window diagnostics.",
-    "notes/pac-trap-2026-11-07.md records the first XNU start and the Gunyah trap on the EL1 PAC key write; the next image disables the key-programming block.",
-    "The panic instruction was decoded as 0xd51be228 (msr CNTP_CTL_EL0), not PAC: the screen wrapped instr=d5 onto the next line. The timer is the current blocker; the record was corrected.",
-    "The macOS workflow uploads cupid-native-symbols (unstripped native kernel, kernel.json and kernel.map.json) so an unmatched target can be reviewed against real symbols offline.",
-    "The iOS 27 kernel passes every remaining import stub and reaches BSD init. It now panics in IOKitBSDInit.cpp \"Failed to mount root device\": no IOMedia carries the iOS 27 OS volume UUID. CONFIG_XNU_NATIVE_UFS is not set, package/Sm8450Ufs is only headers plus a host test, and the iOS 27 SHNGROOT userdata image is not installed. notes/ROOT-UFS.md records the milestone; patches/xnu/ufs-probe.patch reports the SM8450 GCC/UFSHCI state read-only.",
+    "The fork is a copy of the cupid (SM8450) device repository. Only board.toml, feeds.toml, the board DTS, the status check in the workflow and the profile install are adapted; everything else, including porting records, firmware overlay, package sources and reference notes, is still cupid material and is not evidence for unicorn.",
+    "The SoC feed switch is what makes the resolved configuration an SM8475 build: unixnu status must report profiles.soc sm8475 and the soc:configs/sm8475.config fragment. The manual kernel workflow asserts the strings ios-27.0.1-24A446, arm64e, sm8475 and unicorn_ios27 in the resolved status.",
+    "The build profile pairs public XNU 12377.121.6 with an original XNU 13432.2.10 kernelcache; prelink runs with --allow-missing, so a successful job is a build and mapping report, not a complete or bootable kernel.",
+    "arrays replace inherited arrays in board.toml: every selected component, config fragment and patch series entry is repeated there.",
+    "The macOS workflow pins UniXNU 82b847c4ac3f68a57024b3082ffa3a03442defd9 (the sheng reference pin) rather than main, so a local checkout at a newer revision is only used to validate configuration resolution.",
 ]
 completion = [
-    "status resolves ios-27.0.1-24A446 with arch arm64e, the sm8450 SoC source and the cupid_ios27 defconfig; the iPhone17,2 24A446 kernelcache prelinks with the retargeted fixture and the kernel reaches BSD init.",
+    "unixnu status resolves ios-27.0.1-24A446 with arch arm64e, page size 4096, the sm8475 SoC feed and the unicorn_ios27 defconfig.",
+    "The manual macOS job resolves the same configuration, builds the kernel and reports kernel.json with mapping_complete and the stub/missing target counts.",
 ]
 limits = [
-    "The iPhone17,2 identity advertises a 1320x2868 display; cupid is 1080x2400. Display identity is corrected with the panel milestone.",
+    "No step in this area has ever run on the phone; the CI job is a macOS host build check.",
+    "A green job does not establish that the kernel starts, that AMFI/kext loading accepts it or that iOS userland runs.",
 ]
 next_action = [
-    "Boot the unixnu-ufs-probe build, record the GCC/UFSHCI values, then implement and enable the SM8450 UFS block driver and flash the iOS 27 userdata image.",
+    "Keep the CI job on the pinned UniXNU revision and compare every new run's kernel.json against the recorded stub/missing counts.",
 ]
-
+[[area.evidence]]
+kind = "host"
+reference = "https://github.com/louisgoodabxd/UniXNU-cupid/actions/workflows/reference-kernel-noseed.yml"
+result = "Experimental unicorn iOS 27 kernel build: resolves the iOS 27 arm64e profile, the sm8475 source and the unicorn defconfig before building."
+command = "./unixnu defconfig unicorn_ios27_defconfig -D ../device && ./unixnu fetch -D ../device && ./unixnu status --json -D ../device"
+revision = "43c7dcd639f02c05b94df60a46f7e97a76735c7e"
 [[area.evidence]]
 kind = "source"
-reference = ".github/workflows/macos.yml"
-result = "Resolve, arm64e kernel build, iPhone17,2 prelink and EDK II package steps used by the host-verified runs."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'getprop | grep ro.boot'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "ro.board.platform=taro, ro.boot.hardware.sku=cupid, dtb_idx=10 (Waipio v2), dtbo_idx=19, cpuid=0x0000043252a25a21, serialno=1cb22738; /sys/devices/soc0 revision 2.2."
+reference = "configs/unicorn_ios27_defconfig"
+result = "Kernel-only defconfig: no native UFS, source storage, Adreno, legacy display or boot progress."
 
 [[area]]
 id = "firmware"
-status = "host-verified"
-components = [
-    "DarwinBoot",
-]
+status = "planned"
+components = ["DarwinBoot"]
 paths = [
-    "proprietary-files.txt",
-    "scripts/*firmware*",
+    "firmware/**",
+    "patches/darwinboot/**",
+    "notes/FASTBOOT.md",
 ]
 inputs = [
-    "A Mu-Silicium UEFI fork for cupid (uefi-cupid), cupid's stock UEFI/ABL firmware and the live ABL device tree.",
-    "PSCI SMC entry, GOP framebuffer handoff and the memory map UniXNU may own.",
+    "No Xiaomi 12S Pro (unicorn) UEFI firmware source exists in this repository: firmware/Platforms/Xiaomi/cupidPkg is the Xiaomi 12 (cupid) overlay and must not be packed for unicorn.",
+    "The stock phone firmware was read back read-only as uefi_b (5,242,880 bytes, sha256 b72dddc06ada09899fb863488166d654873fe368fffc9cc997a98ab05b9ee7de) and only parsed offline; it is not a build input.",
+    "DarwinBoot comes from the UniXNU checkout as the UEFI XNU loader; patches/darwinboot/ applies the device's loader changes to that submodule.",
 ]
 configuration = [
-    "board.toml [firmware] names config cupid, dsc Platforms/Xiaomi/cupidPkg/cupid.dsc and the SILICIUM_UEFI.fd path.",
-    "Firmware DSC/FDF must embed UniXNU, UniXNUDxe, DarwinBoot, UniXNURamDiskDxe, DiskIoDxe and FAT support.",
+    "board.toml [firmware] still names the cupid package and FD window; it is inherited and unverified for this phone.",
+    "The kernel-only configuration does not consume the firmware overlay: the workflow copies cupidPkg into the uefi-sheng checkout so the firmware step stays reproducible for the cupid reference, not because unicorn uses it.",
 ]
 procedure = [
-    "Fork uefi-sheng into uefi-cupid, add cupidPkg and its Binaries/cupid module from the stock UEFI image.",
-    "Build with ./unixnu build firmware -D ../UniXNU-cupid --uefi ../uefi-cupid.",
-    "Record the firmware revision, FD size and the handoff memory map.",
+    "Read https://unixnu.com/porting/uefi-firmware and https://unixnu.com/porting/bring-up.",
+    "Only after a unicorn platform package and memory map exist, build firmware with ./unixnu build firmware --uefi ../uefi-unicorn.",
 ]
 findings = [
-    "uefi-cupid is forked from UniXNU/uefi-sheng and carries Platforms/Xiaomi/cupidPkg: CUPID_VENDOR_HW = 0, USE_CUSTOM_DISPLAY_DRIVER = 0, WaipioPkg.dsc.inc (SM8450, 8 cores, GIC 0x17100000), SimpleFbDxe on ABL's 1080x2400 scan-out, and UniXNUPkg + DarwinBoot + UniXNURamDiskDxe.",
-    "The memory and configuration maps are copied from the SM8450 ingres platform (same DRAM base, FD window and SoC carveouts) and are REQUIRED to be replaced with cupid's stock uefiplat.cfg.",
-    "The minimal configuration deliberately omits Binaries/cupid, so no stock vendor module is needed to build the firmware volume; vendor clocks, UFS, USB, charger and the stock display chain are a later CUPID_VENDOR_HW = 1 step.",
-    "The stock splash_region (0xb8000000 + 0x2b00000) is present in waipio display DTSI and is assumed in the payload and boot image.",
+    "The stock map lists FD 0xa7000000+0x400000, FD reserved 0xa7400000+0x200000, stack 0xa760d000+0x40000, Display Reserved 0xb8000000+0x2b00000 and DXE heap 0xf8000000+0x7c00000. A relocated replacement's map is not proven safe by these addresses.",
+    "The earlier project history on this phone is a Darwin 24 / iPadOS route that reached a UEFI menu and was rejected by DarwinBoot; it produced no unicorn iOS 27 firmware.",
 ]
 completion = [
-    "Firmware image builds, enters UniXNU, publishes the framebuffer and preserves documented reservations.",
+    "A unicorn platform package whose DSC/FDF include UniXNU, UniXNUDxe, DarwinBoot and the payload volume driver, built from an SM8475 board description.",
 ]
 limits = [
-    "cupidPkg builds and produces SILICIUM_UEFI.fd, but the memory map and FD base are still the ingres SM8450 values and vendor hardware is off; neither is device-verified.",
+    "No firmware build for unicorn has been produced: there is no unicorn platform package and no validated memory map.",
+    "Nothing was flashed; write access to the phone is out of scope for this record.",
 ]
 next_action = [
-    "Build firmware with ./unixnu build firmware --uefi ../uefi-cupid and record the FD size; then import Binaries/cupid from the HyperOS archive for CUPID_VENDOR_HW = 1.",
+    "Create a unicorn platform package from the extracted stock firmware data and the live FDT memory map, then compare its FD window against the stock map before any boot attempt.",
 ]
-
 [[area.evidence]]
 kind = "source"
-reference = "https://github.com/obaosp/uefi-cupid/blob/bce96f77d07ec90a516432df466b8cd3af7272fc/Platforms/Xiaomi/cupidPkg/cupid.dsc"
-result = "cupidPkg platform definition: WaipioPkg include, 1080x2400 frame buffer, UniXNU/DarwinBoot/UniXNURamDiskDxe components, CUPID_VENDOR_HW = 0."
-
-[[area.evidence]]
-kind = "host"
-reference = "https://github.com/obaosp/UniXNU-cupid/actions/runs/42391718599"
-command = "./unixnu build firmware -D ../device --uefi ../uefi-cupid && ./unixnu build payload ... && ./unixnu bootimg ..."
-revision = "b83e634bd63489b7c7ff3f976ca732ea80c98c03"
-result = "Corrected FD window: firmware built with FD_BASE=0xa7000000, FD_SIZE=0x2a2000, FD_BLOCKS=674; BootShim decompresses to 0x2a2000 with text_offset 0xa7000000, image_size 0x2a20c0 and the ARM64 magic; boot.img sha256 4b9643054648573c93fba74a8ae97e06bd39be3b789744cd4b92b7c14125f1d7 (186036224 bytes) and payload.img sha256 8792987fde257e3707530328756a17daf00b6f46687b68ebed31126e40971536 (184549376 bytes)."
-
-[[area.evidence]]
-kind = "host"
-reference = "https://github.com/obaosp/UniXNU-cupid/actions/runs/42383457434"
-command = "./unixnu build payload -D ../device --uefi ../uefi-cupid --unique-chip-id <seed> && ./unixnu bootimg -D ../device --uefi ../uefi-cupid --dtb ../device/build/cupid/cupid.dtb"
-revision = "50a8c5d2998cec423adc356e824e8f2faba0a50c"
-result = "payload.img 184549376 bytes sha256 f9daa8c8e136321ffe65f1f968284c58318f81751804f1ce7c9778a5f1e271ab; boot.img 186036224 bytes sha256 65cfa2fbe4c396f19ce19f58953c144e56240cd9e1c8fb01d9f5b50423c8f9a8. ANDROID! header v0, pagesize 4096, kernel_addr 0x8000, tags 0x1e00000, ramdisk equals payload, kernel region is gzip(1028417) plus cupid DTB(451126, ends exactly at kernel_size). Payload FAT contains EFI/UniXNU/unixnu.toml with an iOS 27 entry and Payloads/kernel.macho 93667328 bytes plus kernel.macho.adt."
-
-[[area.evidence]]
-kind = "host"
-reference = "https://github.com/obaosp/UniXNU-cupid/actions/runs/42371720139"
-command = "./unixnu build firmware -D ../device --uefi ../uefi-cupid"
-revision = "14ab2c0527b2b808ac94afd66025fa56238b9168"
-result = "macOS 26 DEBUG/CLANGPDB build of Platforms/Xiaomi/cupidPkg/cupid.dsc with FD_BASE=0xa7100000 FD_SIZE=0x300000 FD_BLOCKS=768; output uefi-cupid/Build/cupidPkg/DEBUG_CLANGPDB/FV/SILICIUM_UEFI.fd. The Gic-Spurious edk2 patch applied."
-
-[[area.evidence]]
-kind = "source"
-reference = "https://github.com/obaosp/uefi-cupid/blob/bce96f77d07ec90a516432df466b8cd3af7272fc/Platforms/Xiaomi/cupidPkg/README.md"
-result = "Documents the ingres-derived memory map, the missing stock uefiplat.cfg replacement, and the vendor-hardware import that Binaries/cupid needs."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'cat /proc/iomem'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "The live memory map and /sys/hypervisor (gunyah, api 1, variant 81) were read on the phone; the firmware has not been booted yet."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/first-boot-2026-11-07.md"
-command = "fastboot boot boot.img"
-revision = "b83e634bd63489b7c7ff3f976ca732ea80c98c03"
-result = "fastboot OKAY: Sending 181676 KiB in 4.2 s, Booting OKAY. Black screen, no text or colour, device stayed in fastboot; fastboot reboot returned to PixelOS. Header, ramdisk and payload verified; pstore empty and no last_kmsg. cupid stock uefi.img is an ELF with PT_LOAD 0xA7000000 memsz 0x2A0000, while the FD was based at 0xA7100000 with size 0x300000, i.e. 1 MiB past the window."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/first-uefi-boot-2026-11-07.md"
-command = "fastboot boot boot-v4.img"
-revision = "34134f4d1ee7a80cc67f940a08ae363b3904bce7"
-result = "BootShim and the cupidPkg UEFI run on the phone: console shows loading drivers and memory allocation, Project Silicium logo, then the UniXNU menu with four options. Header v4 was required; the v0 image stayed in fastboot. Payload missing, see packaging."
+reference = "firmware/README.md"
+result = "The firmware directory carries only the cupid overlay; it is not a unicorn firmware input."
 
 [[area]]
 id = "cpu"
-status = "implemented"
-components = [
-    "ArmCpu",
-    "ArmDTPlatform",
-]
+status = "planned"
+components = ["ArmCpu", "ArmDTPlatform"]
 paths = [
     "dts/**",
 ]
 inputs = [
-    "SM8450 CPU topology, MPIDR numbering, GICv3 windows and 19.2 MHz timebase from mainline Linux sm8450.dtsi.",
-    "PSCI 1.0 over SMC.",
+    "SoC DTSI dts/sm8475.dtsi from the pinned public feed: eight CPUs with flat MPIDR 0x000..0x700, timebase-frequency 19200000, PSCI conduit and the GICv3 distributor/redistributor windows.",
+    "Board DTS dts/unicorn.dts includes that DTSI and only sets model and compatible; it is a research skeleton.",
 ]
 configuration = [
-    "dts/sm8450.dtsi: 8 CPUs at MPIDR Affinity1 0x000-0x700; 4x Cortex-A510, 3x Cortex-A710, 1x Cortex-X2.",
-    "GIC distributor 0x17100000 (0x10000), redistributors 0x17180000 (0x200000), 0x40000 stride, interrupt cells 4.",
-    "dts/cupid.dts marks cpu0-3 as the E cluster and cpu4-7 as the P cluster.",
-    "soc:patches/xnu/series raises MAX_CPUS to 8 and reads the core number from Affinity0/Affinity1 for BCM2837 targets.",
+    "soc:configs/sm8475.config selects CONFIG_XNU_ARMCPU, CONFIG_XNU_ARM_DT_PLATFORM, CONFIG_XNU_NATIVE_ARCH_TIMER and CONFIG_XNU_NATIVE_PAN.",
+    "soc:patches/xnu-12377/native-smp-secondary.patch widens the MPIDR mask to 16 bits for the flat numbering on the 4 KiB machine configuration; the partition it produces is not validated on this SoC.",
+    "ArmCpu and ArmDTPlatform are built as kernel archives by the component recipes in board.toml [kernel] archives.",
 ]
 procedure = [
-    "Compile the board DTS and inspect enabled CPUs, GIC ranges and timebase in the ADT.",
-    "Record per-CPU entry, timer interrupts and IPI delivery on the phone.",
+    "Read https://unixnu.com/porting/arm64e and https://unixnu.com/porting/platform.",
+    "Compile the board DTS with dtc together with dts/sm8475.dtsi and review the generated ADT node tree.",
 ]
 findings = [
-    "SM8450 numbers cores in MPIDR Affinity1 exactly like SM8550, so the shared native-smp-secondary patch context applies unchanged.",
-    "SM8450 UFS PHY is at 0x1d87000, not SM8550's 0x1d80000; SoC values cannot be copied across without checking.",
+    "The DTSI comment states that its flat MPIDR model is what an SM8475 board already running this kernel publishes; that is another board's claim and does not verify this phone's MPIDR numbering, cluster types or PSCI behaviour.",
+    "Every CPU node is currently marked unixnu,cluster-type = \"P\"; for SM8475 the three efficiency cores must be classified from evidence, not copied.",
 ]
 completion = [
-    "Every enabled CPU reaches its entry checkpoint; timer and IPI handling work on each enabled CPU.",
+    "CPU numbering, cluster classification and PSCI start of each core are observed on the phone, and the ADT carries the matching cluster-type values.",
 ]
 limits = [
-    "No CPU has entered XNU on this board yet; the topology is host-verified only.",
+    "PAC keys, PAC instruction trapping and native 4 KiB stage-1 behaviour have not been measured on this phone (Gunyah is present, so an EL1 key write may trap).",
+    "No CPU or interrupt result exists from the phone for this build.",
 ]
 next_action = [
-    "After the first boot, record each CPU's MPIDR and entry checkpoint.",
+    "Before any boot attempt, confirm the arm64e gates (writable PAuth keys at EL1, untrapped PAC instructions, 4 KiB stage 1) with a minimal payload and record the result here.",
 ]
-
 [[area.evidence]]
 kind = "source"
-reference = "dts/cupid.dts"
-result = "Board CPU clusters and memory/splash regions."
-
-[[area.evidence]]
-kind = "source"
-reference = "https://github.com/torvalds/linux/blob/f1586048fb1dabb91c82fbe11557e505587973d3/arch/arm64/boot/dts/qcom/sm8450.dtsi"
-result = "Mainline CPU nodes, GIC windows, UFS host and PHY addresses used by dts/sm8450.dtsi."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'grep -E \"Features|CPU part\" /proc/cpuinfo'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "8 cores online; Features include paca and pacg on every core (FEAT_PAuth address and generic keys); parts 0xd46/0xd47/0xd48."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/pac-trap-2026-11-07.md"
-command = "fastboot boot boot-v4-win2g.img"
-revision = "d093c5c1292400209634b7b82c78cd39fd9faa98"
-result = "XNU started on cupid for the first time and panicked on msr CNTP_CTL_EL0 (word 0xd51be228 at pc=0xfffffff00ad881c0): Gunyah leaves CNTHCTL_EL2.EL1PCEN clear, so the EL1 physical-timer write traps. The earlier PAC-instr=d5 reading was a wrapped line; see the CORRECTION in notes/pac-trap-2026-11-07.md."
+reference = "dts/unicorn.dts"
+result = "Board DTS includes the pinned sm8475 DTSI (CPU topology, PSCI, GICv3) and sets model/compatible only."
 
 [[area]]
 id = "memory"
-status = "implemented"
+status = "planned"
 components = []
 paths = [
     "dts/**",
-    "package/*Memory*",
-    "package/*Smmu*",
+    "patches/xnu/stack-shift.patch",
 ]
 inputs = [
-    "cupid UEFI memory map (largest contiguous run), reserved regions, SMMU stream IDs and DMA widths.",
+    "The phone's FDT reports ddr_size 0x0c (12 GiB) and six DRAM fragments totalling 11.73 GiB: 0x80000000+0x6a000000, 0xf4600000+0xba00000, 0x800000000+0x37500000, 0x900000000+0x180000000, 0x840000000+0xc0000000, 0x837b00000+0x1e00000.",
+    "Static reserved-memory on the phone includes ramoops at 0xa7000000+0x400000 and the boot splash at 0xb8000000+0x2b00000.",
 ]
 configuration = [
-    "board.toml [payload.adt] owned_memory_size = 0x80000000 (2 GiB) matches the measured run.",
-    "dts/cupid.dts memory@80000000 describes a 2 GiB nominal handoff range.",
+    "dts/unicorn.dts currently declares no memory node and no reserved-memory node, so an ADT generated from it describes no usable DRAM.",
+    "A working UniXNU board DTS (for example dts/sheng.dts in UniXNU-sheng) supplies exactly one enabled memory node plus its reserved splash region; unicorn needs the same, with values taken from the phone.",
 ]
 procedure = [
-    "Dump the live ABL/UEFI memory map over UART or fastboot oem command.",
-    "Set owned_memory_size to the largest run the firmware can hand over.",
+    "Read https://unixnu.com/porting/device-tree and https://unixnu.com/porting/bring-up.",
+    "Add the memory and reserved-memory nodes from the phone's live FDT, recompile the DTS and diff the generated ADT against the FDT ranges.",
 ]
 findings = [
-    "The stock bootloader memory layout has not been measured on cupid; the sheng/ishtar windows are 4.75 GiB and 9 GiB on different boards and are not evidence for this one.",
+    "Android /proc/iomem shows a dynamic reservation at 0xd5c00000..0xdfffffff that overlaps the stock UEFI DXE heap window 0xc7000000..0xdeffffff; whether the reservation exists at ABL/UEFI time is unknown, so a static map derived from Android's view may be wrong.",
+    "Absence of an overlap between the 38 static FDT reservations and the K60 firmware map regions is not a proof of memory safety.",
+    "The kernel build does not read the board DTS, so today's kernel artifact says nothing about the memory description.",
 ]
 completion = [
-    "Every handoff region is accounted for and DMA engines access only allocated ranges with the documented cache policy.",
+    "A DTS memory description that matches the phone's FDT ranges, plus a boot-time memory handoff reviewed against the Gunyah and firmware reservations.",
 ]
 limits = [
-    "No memory-map measurement from the phone.",
+    "No usable memory description exists in this repository yet, and the phone's boot-time free-memory ownership has not been measured.",
 ]
 next_action = [
-    "Capture the cupid memory map before the first payload boot.",
+    "Derive the memory and reserved-memory nodes from the recorded live FDT and validate the compiled DTB ranges; measure the actual free region at DarwinBoot handoff afterwards.",
 ]
-
 [[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'cat /proc/iomem'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "System RAM runs measured; largest contiguous 0x840000000-0x97fffffff (5 GiB) with the reserved tail from 0x96ef68000; owned_memory_size set to 0x12e000000."
+kind = "source"
+reference = "dts/unicorn.dts"
+result = "The board DTS is model/compatible only: no memory, no reserved-memory, no peripherals."
 
 [[area]]
 id = "storage"
-status = "device-verified"
-components = [
-    "ShengUfs",
-    "RamBlock",
-    "VirtioMmioBlock",
-    "VerifiedRoot",
-]
+status = "planned"
+components = ["AppleKeyStoreState"]
 paths = [
     "drivers/**",
-    "scripts/*ufs*",
-    "scripts/*storage*",
-    "scripts/policies/**",
-    "package/Sm8450Ufs/**",
+    "package/**",
+    "patches/xnu/ufs-*.patch",
+    "proprietary-files.txt",
 ]
 inputs = [
-    "SM8450 UFS host 0x1d84000 (SPI 265) and QMP PHY 0x1d87000; SM8450 GCC UFS clock/reset offsets; LUN 0 GPT geometry.",
+    "The phone's UFS host is the SM8475 generation controller: ufshc 0x1d84000, ufsphy_mem 0x1d80000, UFS ICE 0x1d88000, ICE HWKM 0x1d90000 (live FDT and /proc/iomem).",
+    "No board storage driver is selected: CONFIG_XNU_NATIVE_UFS and CONFIG_XNU_SOURCE_STORAGE are off in configs/unicorn_ios27_defconfig.",
 ]
 configuration = [
-    "SoC DTSI publishes ufshc/ufsphy disabled; the cupid defconfig leaves CONFIG_XNU_NATIVE_UFS unset.",
+    "patches/xnu/ufs-probe.patch, ufs-read.patch and ufs-smmu.patch are retained SM8450 diagnostic patches; the defconfig selects none of them for unicorn.",
+    "drivers/ShengUfs implements an SM8550 UFS host and hardcodes SM8550 GCC offsets; it must not be pointed at this SoC.",
 ]
 procedure = [
-    "Add an SM8450 UFS component (or parameterise ShengUfs by SoC compatible and GCC offsets).",
-    "Enable ufs/ufsphy in the board DTS, then record capacity, GPT and userdata window.",
+    "Read https://unixnu.com/porting/ufs and https://unixnu.com/porting/migration.",
+    "Only after the controller clocks, resets, supplies and SMMU ownership are evidenced, review a storage driver against XNU 12377 and the iOS 27 APFS/IOStorage stack.",
 ]
 findings = [
-    "ShengUfs matches only qcom,sm8550-ufshc and hardcodes SM8550 GCC UFS registers, so it cannot drive cupid as-is.",
-    "SM8450 UFS PHY is at 0x1d87000; SM8550 is at 0x1d80000.",
-    "Measured from gcc-sm8450.c against ShengUfs/GccUfs.h: SM8450 branches are ufs_phy_axi 0x87018, ahb 0x87020, tx_symbol_0 0x87024, rx_symbol_0 0x87028, unipro_core 0x87064, ice_core 0x8706c, phy_aux 0x870a4, rx_symbol_1 0x870c0, aggre_ufs_phy_axi 0x870d4, ufs_phy_gdsc 0x87004. SM8450 has no separate UFS_MEM_PHY_GDSC, so a per-SoC table is required.",
-    "package/Sm8450Ufs/Sm8450UfsRegs.h is the first SM8450 UFS component: nine 0x87xxx branch offsets, GDSC 0x87004, HC 0x1d84000, PHY 0x1d87000 and a read-only probe; .github/workflows/ufs-regs.yml compiles it with a host test.",
-    "package/Sm8450Ufs/Sm8450UfsHci.h adds the UFSHCI command path: HCE 0x34, IS 0x20, UIC 0x90, doorbell 0x58, controller enable/disable, UIC DME_GET/link-startup, UTRD and command-UPIU layouts (READ CAPACITY(10)), transfer-list base and doorbell ring/clear, exercised against a fake controller.",
-    "The UTRD keeps DW0-3 as raw words: the C bitfield header pads to 40 bytes, so the static asserts pin 32 bytes with the UCD base at 16 and PRDT at 28; the fake-controller test caught the padded layout.",
-    "Fixed the UPIU header field order (LUN b1, task tag b2, IID/CS b3, CDB b12) and added ResponseUpiu (52 bytes, residual and sense fields), PrdtEntry (16 bytes), 4-byte PRDT padding and the UCD layout at 0/512/1024; the host test pins every offset.",
-    "drivers/ShengUfs is the sheng UFS transport adapted to waipio: DT compatible qcom,sm8450-ufshc (plus qcom,ufshc), GCC window 0x87000, no SM8550 UFS_MEM_PHY_GDSC at 0x9e000, and the SM8450 apps-SMMU stream 0xe0 (mainline sm8450.dtsi; iommus <&apps_smmu 0xe0>). The controller is adopted live: the firmware leaves GDSCR/AXI/AHB/UNIPRO on, HCE=1 and UTRLRSR=1, so the driver stops the firmware list, installs its own UTRD and never resets the link.",
-    "The device read test (patches/xnu/ufs-probe.patch, ufs-smmu.patch, ufs-read.patch) reports SSU/TUR ocs=0 with the 0xe0 stream; READ(10) of LUN 0 LBA 1 returns the GPT header (sig 20494645 54524150, 64 entries, cur=1 ent=2) and a userdata read at LBA 3170304 returns ocs=0. Block DMA is verified on the phone; the stream-0x60 attempt SErrors, so 0xe0 is required.",
-    "The window-publication runtime is sheng SourceStorage.cpp/SourceRootPolicies.cpp/SourceRootBinding.cpp plus BootLog/BootReset/BootProcess*/BootDiagExport/WifiFirmware/BluetoothFirmware, built into libShengSourceStorage.a by build-sheng-source-storage.py. The kernel calls a weak native_source_storage_start() from bsd_init after vfsinit(); patches/xnu-12377/source-storage-runtime.patch supplies that one hunk and must keep the context vfsinit(); followed by #if DEVELOPMENT || DEBUG.",
-    "The cupid source-storage archive is minimal: package/sheng-full keeps the full sheng BootLog/BootUiTraceProbe/BootDiagExport/BootProcess*/Wifi/Bluetooth sources, and the top-level package files are stubs because those objects take addresses of weak imports from sheng components cupid does not select (armcpu_spi_*, sheng_pmu_fixup, native_adreno_*, native_gop_*, native_legacy_*, native_touch_*, cs_*, vt_*, sheng_idle_*, ml_static_mfree_prepare). On arm64e an address of a weak import is a hard authenticated-pointer link error, so SourceStorage.cpp supplies a refusing armcpu_spi_mask (the base ArmCpu already defines armcpu_spi_attach) and ml_static_mfree_prepare definitions and NativeUfs defines native_ufs_block_authenticates for the unverified build. log=1 is unavailable until the log window and board pages are ported.",
-    "The first cupid root bring-up is unverified: scripts/policies/ipados-27.0.1-24A446/{OS,SystemOS} are dummy 544-byte manifests with the real image digest and a placeholder 395-byte anchor, only to satisfy the builder's digest/volume checks. NativeUfs.cpp and SourceRootPolicies.cpp force NATIVE_VERIFIED_BLOCK=0, so the signatures are never read and source windows publish without owner policy tables. Replace them with real owner-signed policies before treating verification as a security boundary.",
-    "Archive wiring: CONFIG_XNU_NATIVE_UFS=y force-loads build/sheng-ufs/libShengUfs.a (the source-storage script writes that path); the board archives list needs component:ShengUfs and component:RamBlock (the runtime compiles drivers/RamBlock/NativeRamBlock.cpp, so RamBlock must be selected for its tree link); CONFIG_XNU_EXTRA_LD_ARCHIVES must stay unset or the same objects link twice. The policy directory is named ipados-27.0.1-24A446 because the builder globs scripts/policies/*24A446 and the assembled tree already has UniXNU's own directory of that name; a second name would make the component build ambiguous. Boot args are native-source-storage=1 native-ufs-root=1.",
+    "port-analysis.md records that the iOS 16 community tree's polled UFSHCI BSD device assumes 4 KiB device blocks and a 512-byte export, and that the SM8450 NativeUfs takes over the SMMU with SID 0xe0; the SM8475 host address and SID agree with the private live tree, which is not proof of correct clocks, resets, supplies, DMA or cache maintenance.",
+    "The earlier unicorn Darwin 24 route measured a 223.99 GiB userdata partition (3013120..61731834, tail window 44954619..61731834) that differs from the public build's geometry, so no userdata or flash layout may be reused.",
+    "AppleKeyStoreState is built as a kernel archive so the keystore state selectors exist, but the keybag, root and APFS sealed-volume chain are all absent from this configuration.",
 ]
 completion = [
-    "Device: GCC and UFSHCI adopt the firmware state, SSU/TUR and READ(10) succeed with the 0xe0 SMMU stream, and the GPT/userdata LBA 3170304 is readable. Root: the SHNGROOT windows publish and the APFS OS volume mounts.",
+    "An SM8475 UFS driver with evidenced clock/reset/supply and SMMU setup, an IOMedia that publishes the iOS 27 OS volume, and a root policy that mounts the sealed APFS chain.",
 ]
 limits = [
-    "The userdata partition still holds Android /data; SourceStorage reports no valid SHNGROOT manifest until build/userdata-root.img is flashed (owner-run fastboot, destroys Android data).",
-    "Root policies are forced unverified for the first bring-up; the dummy manifests are not a security boundary.",
+    "There is no storage runtime, no root device and no keybag for this board; a kernel built from this configuration cannot mount a root volume.",
+    "Keybag, trust cache and Data seed inputs from cupid or iPadOS must not be reused.",
 ]
 next_action = [
-    "Boot boot-v4-ios27-ufsroot.img; expect GPT/read success and a manifest refusal with the current Android userdata. Then flash build/userdata-root.img and boot again to mount the OS volume UUID E3F4AED0-4454-4D5B-833C-E27E99C4F67B.",
+    "Collect the SM8475 GCC/UFS register values and SMMU SID evidence read-only from the phone, then implement a probe-only driver that reports the controller state without writing.",
 ]
-
-[[area.evidence]]
-kind = "source"
-reference = "package/Sm8450Ufs/Sm8450UfsRegs.h"
-result = "SM8450 UFS GCC branch table (0x87018..0x870d4), GDSC 0x87004, host 0x1d84000 and PHY 0x1d87000, with a read-only probe; no SM8550 0x77xxx/0x9e000 values."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'sh /data/local/tmp/collect2.sh'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "iomem confirms ufshc 0x1d84000 (ufs_mem, ufs_ice 0x1d88000, ufs_ice_hwkm 0x1d90000) and PHY 0x1d87000; userdata is sda38, start512 25362432, size512 466862040 (LBA 3170304..61528058 at 4096 bytes)."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/UFS-PROBE-2026-11-13.md"
-command = "fastboot boot boot-v4-ios27-ufsread.img (panic-screen report)"
-revision = "484b9524a210075aac59aef81b17af231a1e0957"
-result = "boot-v4-ios27-ufsread.img on cupid: with SMMU stream 0xe0, SSU/TUR complete ocs=0 resp=00 scsi=00; READ(10) LBA 1 returns the GPT header (sig 20494645 54524150, 64 entries), hcs=0x10f, rsr=1, UTRLBA=0xff130000; READ(10) at userdata LBA 3170304 returns ocs=0. The stream-0x60 build SErrors."
+evidence = []
 
 [[area]]
 id = "display"
 status = "planned"
 components = []
 paths = [
-    "package/*Display*",
-    "package/*Framebuffer*",
-    "scripts/*display*",
-    "scripts/*gop*",
+    "package/BootProgress*.c",
+    "package/BootProgress*.h",
+    "patches/xnu/**",
 ]
 inputs = [
-    "Panel: Xiaomi L3 42 02 0a, 1080x2400, DSI command mode with DSC, 60/90/120 Hz timings.",
-    "Cont splash framebuffer 0xb8000000 + 0x2b00000; backlight and panel supplies L7C (AVDD) and L2C (VDD).",
+    "The phone reports a 1440x3200 physical panel and a 1080x2400 logical override; the boot splash reservation is 0xb8000000+0x2b00000.",
+    "CONFIG_XNU_NATIVE_LEGACY_DISPLAY and CONFIG_XNU_BOOT_PROGRESS are off, so the build contains no framebuffer driver and no on-screen boot progress.",
 ]
 configuration = [
-    "[payload] does not yet bind a display component; CONFIG_XNU_NATIVE_LEGACY_DISPLAY stays unset.",
-    "The iPhone17,2 profile advertises 1320x2868; it must be corrected for 1080x2400 when the panel binds.",
+    "The inherited package/BootProgress* sources are cupid-era and are not selected by board.toml [kernel] archives.",
+    "The panel node in the live FDT is a DSI command-mode DSC panel (qcom,mdss_dsi_l2s_38_0c_0a_dsc_cmd); no format, pitch or buffer ownership is recorded.",
 ]
 procedure = [
-    "Port build-gop-legacy-display-26.py to the iPhone17,2 (d94ap) ABI record.",
-    "Bind the panel timings and backlight, then verify geometry, colors and refresh.",
+    "Read https://unixnu.com/porting/display.",
+    "Only after the boot-time scanout state is measured, implement a framebuffer or panel driver and its IOSurface/IOMobileFramebuffer ABI.",
 ]
 findings = [
-    "cupid's panel is 1080x2400 and 120 Hz-capable; the iPad and iPhone 16 Pro Max profiles describe different sizes.",
-    "Framebuffer handoff and splash region are shared with the waipio platform DTSI.",
+    "fb0 exposes no bits_per_pixel, stride, virtual_size or modes attribute on this phone, so pixel format, pitch and address ownership at boot are unmeasured.",
+    "The community iOS 16 IOMobileFramebuffer patch assumes continuous scanout and a memory geometry it never verified on hardware; the physical size of the panel does not establish any of it.",
 ]
 completion = [
-    "A known frame appears with correct geometry and colors; userland presentation and backlight control work.",
+    "Measured scanout format, pitch and buffer ownership at handoff, plus a driver that survives the iOS 27 graphics ABI.",
 ]
 limits = [
-    "No display ABI record for d94ap and no panel driver.",
+    "No display support and no measured framebuffer geometry for this phone.",
 ]
 next_action = [
-    "Produce abi/legacy-display-23F84-d94ap.json and bind the L3 panel timing set.",
+    "Capture the boot-time scanout state (panel state and framebuffer registers) read-only before writing any display driver.",
 ]
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/first-uefi-boot-2026-11-07.md"
-command = "fastboot boot boot-v4.img"
-revision = "34134f4d1ee7a80cc67f940a08ae363b3904bce7"
-result = "The firmware console and the UniXNU menu render on the 1080x2400 panel through SimpleFbDxe, so ABL scan-out and GOP handoff work on cupid. XNU display is still untested."
+evidence = []
 
 [[area]]
 id = "input"
 status = "planned"
 components = []
 paths = [
-    "drivers/**",
-    "package/*Touch*",
-    "package/*Button*",
-    "scripts/*touch*",
+    "proprietary-files.txt",
+    "patches/xnu/**",
 ]
 inputs = [
-    "STMicroelectronics FTS touch over QUPv3 SE4 SPI, IRQ TLMM GPIO 21, reset GPIO 20, firmware st_fts_l3.ftb.",
-    "Power/volume keys on PM8550/PMK8550.",
+    "The live FDT exposes one touch controller with compatible = \"st,spi\" (ST FingerTip over SPI) and gpio_keys for the volume keys.",
+    "Volume up resolves to PM8350 SID 1 pinctrl@8800 GPIO 6, active low; PMK8350 PON carries power IRQ 7 and volume-down IRQ 6.",
 ]
 configuration = [
-    "No input component is selected; the SoC DTSI does not model SPI or TLMM yet.",
+    "No input driver is selected by configs/unicorn_ios27_defconfig.",
 ]
 procedure = [
-    "Add SPI/TLMM resources to the SoC layer, then port an FTS HID input component with the 1080x2400 coordinate map.",
-    "Record contact IDs, release events and button reports.",
+    "Read https://unixnu.com/porting/input.",
 ]
 findings = [
-    "cupid uses FTS (st,spi), not the Novatek NT36532 of sheng, so ShengNovatekTouch is not reusable.",
-    "The vendor DTS gives fts,x-max 10800 and y-max 24000 (12x scaling) and FOD coordinates.",
+    "The touch part is an ST FingerTip controller, not FocalTech: the HakiOS Renoir drivers/board/fts.c (FT3658U) and the mayfly ST code target different wiring and cannot be dropped in.",
+    "The mayfly hakios.stfts.c implementation is the closest protocol source, but its GPIO mux, clock votes, panel coordinates and event reporting are for another board.",
 ]
 completion = [
-    "Touches map to the display, simultaneous contacts keep stable IDs, release events arrive, buttons produce HID reports.",
+    "An ST FingerTip SPI driver with evidenced power, SPI and interrupt wiring, and an IOHIDFamily event path.",
 ]
 limits = [
-    "No FTS component and no SPI/TLMM nodes in the SoC DTSI.",
+    "No input support, and the touch controller's power and SPI wiring have not been verified on this phone.",
 ]
 next_action = [
-    "Model QUPv3 SE4 SPI and TLMM in sm8450.dtsi, then write the FTS transport.",
+    "Identify the SPI bus, chip-select, reset and interrupt GPIOs from the live FDT and confirm the controller identity read-only before porting the mayfly protocol code.",
 ]
 evidence = []
 
@@ -426,102 +300,90 @@ id = "gpu"
 status = "planned"
 components = []
 paths = [
-    "package/*Gpu*",
-    "package/*Gmu*",
-    "package/*Adreno*",
-    "scripts/*adreno*",
+    "package/**",
+    "patches/xnu/**",
 ]
 inputs = [
-    "Adreno 730 at 0x3d00000, GMU 730.1 at 0x3d6a000, GPU SMMU 0x3da0000, signed ZAP firmware and GPU votes.",
-    "iPhone17,2 ioaccelerator ABI record.",
+    "The phone is an SM8475 (Adreno 730 class) device; no GPU driver for this SoC is selected.",
+    "CONFIG_XNU_NATIVE_ADRENO is off in configs/unicorn_ios27_defconfig.",
 ]
 configuration = [
-    "sm8450.dtsi describes GPU/GMU/SMMU; all nodes are disabled.",
-    "CONFIG_XNU_NATIVE_ADRENO must stay unset: the catalog's Adreno740 driver targets a different generation.",
+    "UniXNU's accelerated path targets Adreno 740/SM8550; pointing it at an Adreno 730 class part is out of scope for this board.",
 ]
 procedure = [
-    "Add an Adreno730 component (or parametrise Adreno740 by GPU id), its GMU command database and votes.",
-    "Port the accelerator ABI to d94ap, then enable the nodes and verify submissions and presentation.",
+    "Read https://unixnu.com/porting/gpu.",
 ]
 findings = [
-    "Adreno740/AdrenoMetal are the only GPU components and carry Adreno 740 register layouts; pointing them at a 730 is not a supported configuration.",
-    "SM8450 GMU PDC window is 0xb290000; SM8550 uses 0xb280000.",
+    "There is no Adreno 730 class component in the catalog, so the GPU cannot be enabled by a configuration switch.",
 ]
 completion = [
-    "GPU submissions complete, fences are correct, a known image renders and Metal presents it.",
+    "A board GPU component with its firmware, GMU and SMMU contract reviewed for this SoC.",
 ]
 limits = [
-    "No Adreno 730 driver and no d94ap GPU ABI record.",
+    "No GPU support; the kernel runs without a graphics accelerator.",
 ]
 next_action = [
-    "Inventory the Adreno 730 firmware and GMU register map from the vendor kernel, then scope an Adreno730 component.",
+    "Keep the GPU disabled until a matching component exists; revisiting it before the CPU/memory gates is premature.",
 ]
 evidence = []
 
 [[area]]
 id = "network"
-status = "planned"
+status = "not-applicable"
 components = []
 paths = [
-    "drivers/**",
-    "package/*Wifi*",
-    "scripts/*wifi*",
+    "proprietary-files.txt",
 ]
 inputs = [
-    "cupid WLAN/BT combo: confirm WCN6750 or WCN6855 from vendor firmware (both qca6490 and qca6750 configs ship in the device tree).",
-    "PCIe or MHI transport, firmware, NVM and MAC address.",
+    "The kernel-only experiment carries no network driver or firmware for this phone.",
 ]
 configuration = [
-    "No network component is selected; no wlan node is exported in the board DTS.",
+    "No network component is selected by board.toml.",
 ]
 procedure = [
-    "Confirm the chipset from vendor/etc/wifi and the stock DTB.",
-    "Select a matching UniXNU Wi-Fi component, add bus resources and stage firmware.",
+    "Read https://unixnu.com/porting/network if a network path is ever selected.",
 ]
 findings = [
-    "The LineageOS sm8450-common package ships both qca6490 and qca6750 WCNSS configuration files, so the chipset cannot be inferred from the package list alone.",
+    "A network client requires the UEFI/firmware path and a board driver; neither exists for unicorn.",
 ]
 completion = [
-    "Scanning, association, address configuration and sustained traffic pass.",
+    "Out of scope until CPU, memory and storage are evidenced.",
 ]
 limits = [
-    "Chipset unconfirmed; no component selected.",
+    "No network support.",
 ]
 next_action = [
-    "Read the stock DTB and vendor Wi-Fi firmware names to identify the chipset.",
+    "Revisit only after the storage and root path works.",
 ]
 evidence = []
 
 [[area]]
 id = "audio"
-status = "planned"
+status = "not-applicable"
 components = []
 paths = [
-    "package/*Audio*",
-    "package/*Adsp*",
-    "scripts/*audio*",
+    "proprietary-files.txt",
 ]
 inputs = [
-    "ADSP firmware, LPASS macro codecs, Cirrus CS35L41 speakers (from the vendor DTS), audio routes.",
+    "No audio component or firmware is selected for this phone.",
 ]
 configuration = [
-    "No audio component is selected and no DSP firmware is staged.",
+    "No audio component is selected by board.toml.",
 ]
 procedure = [
-    "Add ADSP boot, GPR/GLINK transport and the codec routes from the vendor DTS.",
-    "Verify playback and capture per declared route.",
+    "Read https://unixnu.com/porting/drivers if audio work starts.",
 ]
 findings = [
-    "The vendor cupid DTS declares CS35L41 speaker amplifiers; the sheng audio HAL is a different board and cannot be copied.",
+    "package/ShengAudioAbi.h is sheng-specific and not used here.",
 ]
 completion = [
-    "Each declared route carries the selected format through playback or capture and handles start/stop.",
+    "Out of scope for the kernel-only experiment.",
 ]
 limits = [
-    "Not started; blocked behind storage and power bring-up.",
+    "No audio support.",
 ]
 next_action = [
-    "Inventory ADSP firmware and codec wiring after stage 0 boots.",
+    "Revisit after the bring-up gates pass.",
 ]
 evidence = []
 
@@ -530,125 +392,113 @@ id = "power"
 status = "planned"
 components = []
 paths = [
-    "package/*Power*",
-    "package/*Battery*",
-    "scripts/*power*",
+    "patches/xnu/timers-avoid-trapped-physical-timer.patch",
+    "patches/xnu-12377/**",
 ]
 inputs = [
-    "PM8550/PMK8550 PMIC set, RPMh regulators, battery profile, charging and thermal limits.",
+    "PMK8350 PON at SPMI 0x13 carries the power and volume-down IRQs; the volume-up key sits on PM8350 SID 1.",
+    "The SoC patch sheng-platform-power.patch inserts the PMGR hook the OS patch series needs as context.",
 ]
 configuration = [
-    "No power component is selected; the board relies on firmware-provided regulators for stage 0.",
+    "patches/xnu/timers-avoid-trapped-physical-timer.patch avoids a trapped physical timer access in the timer path; it is a workaround, not proof that the arch timer is reachable at EL1 on this phone.",
+    "CONFIG_XNU_NATIVE_ARCH_TIMER is enabled with timebase-frequency 19200000 from the SoC DTSI.",
 ]
 procedure = [
-    "Add RPMh/PMIC access, battery readings and the supported sleep/resume transitions.",
-    "Record each transition and its dependent peripherals.",
+    "Read https://unixnu.com/porting/power and https://unixnu.com/porting/bring-up.",
 ]
 findings = [
-    "cupid uses PM8550/PMK8550; sheng's sheng_pmgr code is board-specific and is not selected.",
+    "The cupid history recorded a panic on msr CNTP_CTL_EL0 (0xd51be228) that was initially misread as a PAC trap; the timer path is a known risk on this class of device.",
+    "No power, PMGR or PON behaviour has been observed on this phone for this build.",
 ]
 completion = [
-    "Power controls and battery readings match observations; sleep/resume restores dependent peripherals.",
+    "Timer and PMGR access confirmed at EL1 together with a watchdog policy that cannot reset the phone during bring-up.",
 ]
 limits = [
-    "Not started.",
+    "Untested; the timer workaround only avoids one known trap path.",
 ]
 next_action = [
-    "Inventory PMIC rails and the battery profile from the vendor DTS.",
+    "Only exercise timer/PMGR paths through a payload that logs before and after each access.",
 ]
 evidence = []
 
 [[area]]
 id = "packaging"
-status = "host-verified"
-components = [
-    "XnuPrelink",
-]
-paths = [
-    "package/**",
-    "scripts/package.sh",
-    "patches/**",
-]
-inputs = [
-    "iPhone17,2 26.5.2 kernelcache for prelink, the OS/SystemOS images for userdata, Data seed and the platform seed (UNIXNU_UNIQUE_CHIP_ID).",
-]
-configuration = [
-    "board.toml [payload] builds a 176 MiB CUPIDESP FAT volume; [bootimg] packs header v0 at 4096-byte pages.",
-    "scripts/package.sh is the standard UniXNU packaging script and reads [package] unixnu and [package.defconfig].",
-]
-procedure = [
-    "Install the OS profile, then run scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-cupid once the firmware exists.",
-    "Run the macOS workflow for kernel-only builds until then.",
-]
-findings = [
-    "patches/xnuprelink/fileset-cupid-23F84-symbols.json is a reviewed fixture for the iPhone17,2 26.5.2 kernelcache. It binds sixteen kernel functions/thunks by string/call evidence, including the lck_mtx_gate open/steal/alloc/free family and the pmap PPL functions. The first batch paired the lck_mtx_gate allocator (alloc_init) with the native destroy, and the native gate check panicked: 'Trying to destroy a gate that was allocated by gate_alloc_init; gate_free should be used'. The corrected deallocator is _lck_mtx_gate_free. fileset-register-report.patch replaces the simple stub with a register-saving report (x0-x30, x16/x17, data-slot candidates) so any remaining stub names its slot instead of relying on the stale tail-branch return address.",
-    "build-fileset-release-reference.py --tree . --lto is required for iOS 26: the stripped native kernel cannot shape-match the kernel-function imports of the original kexts, so without the symbol-bearing reference prelink left 1668 targets / 18367 sites. The reference cut that to 92 owner-site pairs / 766 sites; the sixteen-binding batch and --allow-missing write the candidate, and the register report names any remaining slot.",
-    "The iPhone 26 prelink layout leaves only 0x119f40 before AppleARMPlatform __DATA_CONST; the DEVELOPMENT native __DATA_CONST plus __LASTDATA_CONST exceed it. patches/xnu/no-assert-strings.patch removes most of the __assert strings so the native constants fit. MACH_ASSERT stays defined: the ipc_port ABI is 160 bytes, and a MACH_ASSERT=0 build failed the genassym static assertion at 144. DTrace/LOCK_STATS also stay on.",
-    "Kernel and package steps do not need the firmware checkout; payload and boot image do because they embed the firmware volume.",
-    "package/Sm8450Ufs is board-owned host-tested code, not yet part of the kernel archive: ufs-regs compiles Sm8450UfsRegs.h and Sm8450UfsHci.h with c++ -Werror on every change, and the package step continues to build only the EDK II drivers.",
-    "The board package still carries the host-tested UFS transport model (Sm8450UfsHci.h); it does not enter the kernel archive, so the EDK II package step is unchanged.",
-    "patches/unixnu/0001-patch-xnu-entry-probe-skip-nm-headers.patch is required for payload: the upstream parser crashed on a three-token nm header line (int(Symbols)) while reading the prelinked kernel.",
-    "patches/unixnu/0002-ramdisk-find-fat-in-initrd.patch makes UniXNURamDiskDxe scan up to 256 MiB of the initrd, log the first two words at every 16 MiB boundary, and, if the 512-byte walk finds no boot sector, search byte-wise for the CUPIDESP volume label and derive the FAT start from offset 71. cupid v4 ABL publishes 0xBC8BE00 bytes starting with an LZ4 vendor ramdisk; 64 MiB and 256 MiB sector walks found no FAT although the bulk data is present.",
-    "patches/darwinboot/0001-darwinboot-log-window-failure.patch prints NO WINDOW and the FREE runs to the console; owned_memory_size was lowered to 0x80000000 so a 2 GiB run can satisfy the kernel window while the log reports the real largest run.",
-    "patches/xnu/timers-avoid-trapped-physical-timer.patch removes the precautionary CNTP_CTL_EL0 write in _enable_virtual_timer; Gunyah traps EL1 physical-timer access. It is the only device XNU series entry after the pivot.",
-    "The iOS 27 reviewed-symbol fixture (30 shims), the PAC key-write skip and the report-registers probe were removed: the iPhone 26 kernel is the same XNU major/minor as the source, so prelink must pair natively and --allow-missing/--fileset-reference are gone.",
-    "The 13432-only shims (corecrypto wrappers, AppleM2 clock/property, AppleImage4 flags/gates, sandbox checks, AppleARMPlatform lookup and the AMFI DRBG initializer) are not part of the iOS 26 build; they were responses to the 24A446 source mismatch.",
-]
-completion = [
-    "Kernel and prelink succeed with no missing targets, the payload contains all declared inputs, and the boot image matches the bootloader format and size limit.",
-]
-limits = [
-    "Kernel, package and firmware are host-verified. Payload is blocked on the platform seed (UNIXNU_UNIQUE_CHIP_ID); the boot image is blocked on a cupid firmware DTB. Neither is in the repository.",
-]
-next_action = [
-    "Build payload and boot image once the owner supplies UNIXNU_UNIQUE_CHIP_ID and cupid's firmware DTB; the macOS workflow already stages boot-v4 images.",
-]
-
-[[area.evidence]]
-kind = "host"
-reference = "https://github.com/obaosp/UniXNU-cupid/actions/runs/42371720139"
-command = "./unixnu build kernel -D ../device && ./unixnu build package -D ../device"
-revision = "14ab2c0527b2b808ac94afd66025fa56238b9168"
-result = "Pre-pivot iOS 27 run: rebuilt arm64e XNU and built the EDK II package (DEBUG/CLANGPDB, UniXNU.efi and the shared drivers). This evidence is kept as packaging history, not as the current profile."
-
-[[area.evidence]]
-kind = "device"
-reference = "notes/device-2026-11-07.md"
-command = "adb shell su -c 'sh /data/local/tmp/collect2.sh'"
-revision = "4730e3b1fb52e1238a5d370bdc1f381622033de9"
-result = "userdata geometry measured from the live GPT (sda38, 3170304..61528058 at 4096-byte LBA)."
-
-[[area]]
-id = "diagnostics"
 status = "planned"
-components = []
+components = ["XnuPrelink"]
 paths = [
-    "scripts/check-*",
-    "scripts/read-*",
-    "unixnu.lock",
+    "patches/xnuprelink/**",
+    "patches/unixnu/**",
+    "scripts/**",
     "tools/**",
 ]
 inputs = [
-    "UART serial access, the firmware log exporter and reproducible build logs.",
+    "The reviewed prelink fixture patches/xnuprelink/fileset-cupid-24A446-symbols.json is keyed on the 24A446 kernelcache hashes; board.toml prelink pins kernelcache_sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95.",
+    "patches/unixnu/*.patch are applied to the UniXNU checkout before the kernel step.",
 ]
 configuration = [
-    "The payload kernel command line starts with -v serial=3 debug=0x14e.",
+    "Prelink runs emit_prelink.py with --allow-missing against the public 12377.121.6 build and the 24A446 kernelcache, with slide -0x1000000 and the AMFI early-security-init address from the reference kernel.",
+    "The temporary CI artifact contains only kernel.macho and its JSON reports; it is deleted after retrieval.",
 ]
 procedure = [
-    "Attach UART, capture firmware and XNU logs, and store each result with its revision and command.",
+    "Read https://unixnu.com/porting/packaging and https://unixnu.com/porting/records.",
+    "Review prelink.log and kernel.json for mapping_complete, the stubbed targets and the missing targets before treating an artifact as usable.",
 ]
 findings = [
-    "No phone is attached to the build host, so no firmware or kernel log exists yet.",
-    "tools/diagnose-unmapped-call.py reproduces the fileset panic diagnosis from the emitted kernel.macho and the pinned decompressed kernelcache: it resolves the caller component, the direct BL or import-stub GOT slot, the original target and its function range, and prints the strings the original function references. On run 42471867225 it names the known site 0xfffffff00ab15578 as corecrypto -> __memcpy_chk (0xfffffff00ad05978) and shows the emitted slot resolved from the stub 0xfffffff00b405c60 to native ___memcpy_chk 0xfffffff00ad3f568.",
-    "tools/match-unmapped-target.py searches the unstripped native kernel for the closest function to an unmatched original using the XnuPrelink relocation-masked shape. It found no candidate above 0.55 for AppleM2 0xad714b8/0xb0de1d8, confirming they are 13432-only; it also lets future targets be reviewed against real symbols instead of guessed.",
+    "The 24A446 reference kernel reported mapping_complete false with 29 stubbed targets, 2 missing targets and 170 double-bind conflicts; a stubbed target is not equivalent to working code.",
+    "The kernel is built from public 12377 source while the phone would run the 13432.2.10 kernelcache ABI; every mapping is a review item.",
 ]
 completion = [
-    "Each claimed milestone has a reproducible command, a matching revision and an accessible result.",
+    "A kernel artifact whose prelink report is reviewed target by target, with the remaining stubs explained rather than suppressed.",
 ]
 limits = [
-    "No device access from the current host (no adb, fastboot or USB bus).",
+    "No packaging, payload or boot image is produced by this configuration, and no artifact has been run on the phone.",
 ]
 next_action = [
-    "Attach the phone and capture the first firmware log.",
+    "After the phone is readable again, correlate the stub list with the phone's UEFI/boot behaviour and reduce it with evidence.",
 ]
 evidence = []
+
+[[area]]
+id = "diagnostics"
+status = "implemented"
+components = []
+paths = [
+    "patches/xnu/panic-vinfo.patch",
+    "patches/xnu/diag-sysctl-oid.patch",
+    "patches/xnu/diag-gate-caller.patch",
+    "patches/xnu/fileset-register-report.patch",
+    "patches/xnu/no-assert-strings.patch",
+    "patches/unixnu/**",
+    "tools/**",
+]
+inputs = [
+    "The device patch series adds panic vinfo output, a diagnostic sysctl OID, a gate-caller diagnostic and a fileset register report.",
+    "patches/unixnu/0003-panic-screen-trim.patch and the entry-probe patch make the UEFI panic path readable.",
+]
+configuration = [
+    "diagnostics patches are part of device:patches/xnu/series and therefore compiled into every kernel from this configuration.",
+]
+procedure = [
+    "Read https://unixnu.com/porting/log-capture.",
+]
+findings = [
+    "tools/diagnose-unmapped-call.py and tools/match-unmapped-target.py inspect a prelinked kernel for unmatched call sites and target candidates offline.",
+    "On the cupid route, boot progress output was misread once because a wrapped instruction was decoded from a screenshot; textual kernel output is the only reliable diagnosis source.",
+]
+completion = [
+    "A boot attempt that produces a readable panic or kernel log on the phone.",
+]
+limits = [
+    "The diagnostics exist in the source but have never produced output on this phone.",
+]
+next_action = [
+    "Keep the diagnostics enabled for the first real boot attempt and capture the full text, not a screenshot.",
+]
+[[area.evidence]]
+kind = "source"
+reference = "patches/xnu/panic-vinfo.patch"
+result = "Panic diagnostics with version information, part of the device patch series."
+[[area.evidence]]
+kind = "source"
+reference = "tools/diagnose-unmapped-call.py"
+result = "Offline review of unmatched call sites in a prelinked kernel."
