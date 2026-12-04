@@ -449,13 +449,13 @@ procedure = [
 findings = [
     "The 24A446 reference kernel reported mapping_complete false with 29 stubbed targets, 2 missing targets and 170 double-bind conflicts; a stubbed target is not equivalent to working code.",
     "The kernel is built from public 12377 source while the phone would run the 13432.2.10 kernelcache ABI; every mapping is a review item.",
+    "A kernel-only payload and a boot image are now assembled from the macOS-built kernel: payload.img 184,549,376 bytes (kernel.macho 91,308,032 + kernel.macho.adt 14,244 in a 176 MiB FAT volume labelled UNICORNESP) and boot.img 185,122,816 bytes (gzip BootShim+FD, payload as ramdisk, unicorn.dtb appended). scripts/build-unicorn-dtb.sh and scripts/build-unicorn-images.sh reproduce both.",
+    "The images are not deterministic byte for byte: the ADT carries a fresh random-seed on every build, so payload.img, kernel.macho.adt and boot.img change while their inputs do not. Everything else (kernel, dtb, FD) is byte-stable.",
 ]
 completion = [
     "A kernel artifact whose prelink report is reviewed target by target, with the remaining stubs explained rather than suppressed.",
 ]
 limits = [
-    "A kernel-only payload and a boot image are now assembled from the macOS-built kernel: payload.img 184,549,376 bytes (kernel.macho 91,308,032 + kernel.macho.adt 14,244 in a 176 MiB FAT volume labelled UNICORNESP) and boot.img 185,122,816 bytes (gzip BootShim+FD, payload as ramdisk, unicorn.dtb appended). scripts/build-unicorn-dtb.sh and scripts/build-unicorn-images.sh reproduce both.",
-    "The images are not deterministic byte for byte: the ADT carries a fresh random-seed on every build, so payload.img, kernel.macho.adt and boot.img change while their inputs do not. Everything else (kernel, dtb, FD) is byte-stable.",
     "Both images are bring-up containers: no trust cache, no Data seed, no root policy, and the FD inside boot.img is the experimental mondrian-derived one. No artifact has been run on the phone.",
 ]
 next_action = [
