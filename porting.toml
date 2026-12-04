@@ -45,6 +45,7 @@ findings = [
     "The build profile pairs public XNU 12377.121.6 with an original XNU 13432.2.10 kernelcache; prelink runs with --allow-missing, so a successful job is a build and mapping report, not a complete or bootable kernel.",
     "arrays replace inherited arrays in board.toml: every selected component, config fragment and patch series entry is repeated there.",
     "The macOS workflow pins UniXNU 82b847c4ac3f68a57024b3082ffa3a03442defd9 (the sheng reference pin) rather than main, so a local checkout at a newer revision is only used to validate configuration resolution.",
+    "board.toml now also carries [firmware], [bootimg], [payload], [payload.adt] and [adt.defaults] for this board: dram_size 0x6a000000 matches the single memory node, chip_id 531 (0x213) and vmm-present 1 come from the live FDT, and owned_memory_size is capped at 1 GiB inside the 1696 MiB fragment until the boot-time window is measured.",
 ]
 completion = [
     "unixnu status resolves ios-27.0.1-24A446 with arch arm64e, page size 4096, the sm8475 SoC feed and the unicorn_ios27 defconfig.",
@@ -93,6 +94,7 @@ procedure = [
 findings = [
     "The stock map lists FD 0xa7000000+0x400000, FD reserved 0xa7400000+0x200000, stack 0xa760d000+0x40000, Display Reserved 0xb8000000+0x2b00000 and DXE heap 0xf8000000+0x7c00000. A relocated replacement's map is not proven safe by these addresses.",
     "The earlier project history on this phone is a Darwin 24 / iPadOS route that reached a UEFI menu and was rejected by DarwinBoot; it produced no unicorn iOS 27 firmware.",
+    "firmware/Resources/Configs/unicorn.toml now records the boot-image settings. Its [uefi_fd] block describes the only FD that exists (mondrianPkg build, base 0xA7400000, size 0x300000), which is not a unicorn firmware: the stock unicorn UEFI is an ELF64 with one PT_LOAD at 0xA7000000, memsz 0x2A0000, entry 0xA7000000.",
 ]
 completion = [
     "A unicorn platform package whose DSC/FDF include UniXNU, UniXNUDxe, DarwinBoot and the payload volume driver, built from an SM8475 board description.",
@@ -452,7 +454,9 @@ completion = [
     "A kernel artifact whose prelink report is reviewed target by target, with the remaining stubs explained rather than suppressed.",
 ]
 limits = [
-    "No packaging, payload or boot image is produced by this configuration, and no artifact has been run on the phone.",
+    "A kernel-only payload and a boot image are now assembled from the macOS-built kernel: payload.img 184,549,376 bytes (kernel.macho 91,308,032 + kernel.macho.adt 14,244 in a 176 MiB FAT volume labelled UNICORNESP) and boot.img 185,122,816 bytes (gzip BootShim+FD, payload as ramdisk, unicorn.dtb appended). scripts/build-unicorn-dtb.sh and scripts/build-unicorn-images.sh reproduce both.",
+    "The images are not deterministic byte for byte: the ADT carries a fresh random-seed on every build, so payload.img, kernel.macho.adt and boot.img change while their inputs do not. Everything else (kernel, dtb, FD) is byte-stable.",
+    "Both images are bring-up containers: no trust cache, no Data seed, no root policy, and the FD inside boot.img is the experimental mondrian-derived one. No artifact has been run on the phone.",
 ]
 next_action = [
     "After the phone is readable again, correlate the stub list with the phone's UEFI/boot behaviour and reduce it with evidence.",

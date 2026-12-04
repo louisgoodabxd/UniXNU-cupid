@@ -41,6 +41,53 @@ patch_series = [
 source = "device:dts/unicorn.dts"
 include_dirs = ["soc:dts"]
 
+[firmware]
+# No unicorn platform package exists yet: the Mu-Silicium checkout has no
+# Platforms/Xiaomi/unicornPkg, and the only experimental unicorn FD that exists
+# was built from mondrianPkg (SM8550 family) with FD_BASE=0xA7400000. The stock
+# phone firmware is an ELF64 with one PT_LOAD at vaddr 0xA7000000, memsz
+# 0x2A0000, entry 0xA7000000 (stock-uefi_b.elf), so a real unicorn FD must live
+# in that window. `unixnu build firmware` stays unavailable until the package
+# exists; the boot image is assembled from a prebuilt FD with --fd.
+config = "unicorn"
+dsc = "Platforms/Xiaomi/unicornPkg/unicorn.dsc"
+fd = "Build/unicornPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+submodules = ["Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
+packages = ["{uefi}", "{uefi}/Platforms/Xiaomi", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}", "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample", "{uefi}/Silicon/Qualcomm", "{uefi}/Silicon/Silicium", "{uefi}/Silicium-ACPI", "{uefi}/Silicium-ACPI/Platforms/Xiaomi", "{uefi}/Silicium-ACPI/Silicon/Qualcomm"]
+
+[bootimg]
+# Compiled from dts/unicorn.dts (scripts/build-unicorn-dtb.sh writes it).
+dtb = "build/unicorn/unicorn.dtb"
+
+[payload]
+# Kernel-only bring-up payload: no trust cache, no Data seed, no root policy.
+volume = "UNICORNESP"
+size_mib = 176
+loader = "firmware"
+title = "iOS 27 (unicorn bring-up)"
+# Must equal the single memory node in dts/unicorn.dts.
+dram_size = "0x6a000000"
+# The entry probe is what makes a failed handoff visible on the UEFI screen;
+# no panic screen patch yet (it needs the firmware font header).
+panic_screen = false
+# Deliberately minimal: no storage, no bypass switches. A kernel built from this
+# configuration has no root device, so it is expected to stop at the mount phase;
+# these arguments only keep the console and panic path readable.
+kernel_args = ["-v", "serial=3", "debug=0x14e", "kextlog=0"]
+
+[payload.adt]
+# cape/SM8475 msm-id 0x213 (531) from the phone's live FDT qcom,msm-id.
+chip_id = "531"
+# DarwinBoot window. The phone's first DRAM fragment is 0x6a000000 (1696 MiB);
+# 1 GiB stays inside it and below the stock firmware stack at 0xa760d000.
+# The exact boot-time free window under Gunyah is unmeasured.
+owned_memory_size = "0x40000000"
+
+[adt.defaults.u32]
+# The live FDT reserves hyp_region at 0x80000000+0x600000: a Gunyah hypervisor is
+# present, so there is no Apple PMGR for AMFI to wait for.
+vmm-present = 1
+
 [package]
 unixnu = "../UniXNU"
 

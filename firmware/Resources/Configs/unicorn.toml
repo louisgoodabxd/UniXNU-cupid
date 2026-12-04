@@ -1,0 +1,40 @@
+#
+# Boot Shim Configs
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+# The stock phone firmware (stock-uefi_b.elf) is an ELF64 with one PT_LOAD at
+# vaddr 0xA7000000, filesz/memsz 0x2A0000, entry 0xA7000000, so a unicorn
+# platform package must link its FD into that window.
+#
+# The only experimental unicorn FD that exists was built from mondrianPkg with
+# FD_BASE=0xA7400000, FD_SIZE=0x300000. The values below therefore describe that
+# FD, which is what the assembled boot image actually contains: it is not a
+# unicorn firmware and its window does not match the stock one. Replace both
+# values when a unicornPkg FD exists.
+#
+[uefi_fd]
+base = 0xA7400000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+# The phone's stock boot image is v4 (Android 15 / HyperOS 3), so v4 header and
+# 4 KiB pages are used; v4 makes ABL use the arm64 Image header text_offset,
+# which BootShim sets to the FD base above.
+#
+[boot_image]
+header_version = 4
+pagesize = 4096
