@@ -1,9 +1,9 @@
 [[source]]
-name = "sm8450"
+name = "sm8475"
 kind = "soc"
-git = "https://github.com/obaosp/UniXNU-sm8450-common.git"
+git = "https://github.com/Emilelu/UniXNU-sm8475-common.git"
 # Filled with the reviewed commit of this port's SoC repository.
-commit = "156e46092b0afa00f5d3d8e4ebdb0b6a5a09a796"
+commit = "85c4ea4e94d1682c85ec26b4c0aba1c7abf81378"
 
 [[source]]
 name = "IOStorageFamily"

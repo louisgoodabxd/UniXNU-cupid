@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// Compile-time skeleton only. The inherited SM8450 description is a temporary
-// build input, not a validated SM8475 hardware description or boot DT.
-/dts-v1/;
-/include/ "sm8450.dtsi"
+// Research skeleton only: inherited CPU classifications, PSCI and memory
+// handoff have not been validated for this device. Never use for boot.
+/include/ "sm8475.dtsi"
 / {
     model = "Xiaomi 12S Pro";
     compatible = "xiaomi,unicorn", "qcom,sm8475";
